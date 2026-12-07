@@ -65,6 +65,18 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
 .checks input{width:20px;height:20px;accent-color:var(--btn);flex:none}
 .checks em{font-style:normal;margin-left:auto;color:var(--mut);font-weight:500;font-size:.88rem;white-space:nowrap}
 .sep{height:1px;background:var(--line);margin:4px 0}
+/* 범위 휠 */
+#sfix{margin-bottom:10px}
+.rng{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:10px 0}
+.rng span{color:var(--mut);font-weight:800}
+.rng select{font-weight:700;padding:12px 8px;text-align:center;text-align-last:center}
+.rng.off{opacity:.45}
+.tg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tg button{background:var(--acc2);color:var(--acc);font-weight:700;padding:10px 4px;font-size:.88rem;line-height:1.25}
+.tg button[aria-pressed="true"]{background:var(--btn);color:var(--btntx)}
+.tg button em{display:block;font-style:normal;font-weight:500;font-size:.78rem;opacity:.85}
+.dnav{display:grid;grid-template-columns:52px 1fr 52px;gap:8px;align-items:center;margin-bottom:10px}
+.dnav span{text-align:center;font-weight:800}
 /* 공부 화면 */
 .top{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 8px;margin:-10px 0 8px;display:flex;gap:8px;align-items:center}
 .top .go{margin-left:auto}
@@ -118,20 +130,36 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
       <p class="step" style="margin:0">1. 공부할 목록</p>
       <button class="sec" id="edit" style="min-height:36px;padding:6px 14px">비우기</button>
     </div>
-    <div class="lists" id="slists"></div>
-    <div class="row hide" id="ebar" style="margin-top:10px">
-      <button class="grow" id="edel">선택한 목록 지우기</button>
-      <button class="sec" id="ecancel">취소</button>
+    <div id="sview">
+      <div class="lists" id="sfix"></div>
+      <div id="sday">
+        <div class="rng"><select id="sa" aria-label="공부 시작 목록"></select><span>~</span><select id="sb" aria-label="공부 끝 목록"></select></div>
+        <button class="wide" id="sgo">공부하기</button>
+        <p class="msg" id="sinfo"></p>
+      </div>
+      <p class="empty hide" id="sempty">먼저 위 [단어 관리]에서 단어를 불러와 주세요.</p>
+    </div>
+    <div id="eview" class="hide">
+      <button class="sec" id="eall" style="width:100%;margin-bottom:8px">전체 선택</button>
+      <div class="checks" id="elist"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="grow" id="edel">선택한 목록 지우기</button>
+        <button class="sec" id="ecancel">취소</button>
+      </div>
     </div>
     <p class="msg" id="emsg"></p>
   </div>
 
   <div class="card" id="tcard">
     <p class="step">2. 시험 볼 목록</p>
-    <div class="checks" id="tlists"></div>
-    <div class="row" style="margin-top:10px">
-      <button class="sec grow" id="all">전체 선택</button>
-      <button class="sec grow" id="none">전체 해제</button>
+    <div class="tg">
+      <button id="tday" aria-pressed="true">📅 Day 범위<em id="tdayn"></em></button>
+      <button id="tmy" aria-pressed="false">★ 내 단어장<em id="tmyn"></em></button>
+      <button id="twr" aria-pressed="false">📕 오답 노트<em id="twrn"></em></button>
+    </div>
+    <div id="tdaybox">
+      <div class="rng" id="trng"><select id="ta" aria-label="시험 시작 목록"></select><span>~</span><select id="tb" aria-label="시험 끝 목록"></select></div>
+      <button class="sec" id="tfull" style="width:100%">전체 범위</button>
     </div>
     <p class="msg" id="tmsg"></p>
   </div>
@@ -168,6 +196,7 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
     <button class="go" id="stest">이 목록 시험 보기</button>
   </div>
   <div class="card">
+    <div class="dnav hide" id="dnav"><button class="sec" id="dprev" aria-label="이전 Day">◀</button><span id="dlab"></span><button class="sec" id="dnext" aria-label="다음 Day">▶</button></div>
     <p class="step" id="stitle"></p>
     <div class="tog">
       <button id="hm" aria-pressed="false">뜻 가리기</button>
@@ -175,6 +204,10 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
     </div>
     <p class="msg" style="margin:0 0 6px">가린 칸을 누르면 그 단어만 잠깐 보여요.</p>
     <ul class="st" id="slist"></ul>
+    <div class="row hide" id="dnav2" style="margin-top:12px">
+      <button class="sec grow" id="dprev2">◀ 이전 Day</button>
+      <button class="grow" id="dnext2">다음 Day ▶</button>
+    </div>
   </div>
 </section>
 
@@ -254,46 +287,128 @@ function wordsOf(k){
 const nameOf=k=>k===K_MY?'★ 내 단어장':k===K_WR?'📕 오답 노트':k;
 
 /* ---------- 화면 다시 그리기 ---------- */
-function refreshAll(sel){
+/* ---------- 범위(휠) ---------- */
+const SR='kid-srange',TR='kid-trange';
+const dayKeys=()=>sortKeys(allLists());
+/* 저장된 범위를 지금 있는 목록에 맞추기 (지워진 Day가 있어도 안전하게) */
+function fix(r,keys){
+  r=r||{};const cmp=(x,y)=>x.localeCompare(y,'ko',{numeric:true});
+  let ia=r.a==null?-1:keys.findIndex(k=>cmp(k,r.a)>=0);/* 지워졌으면 그 뒤 첫 목록 */
+  let ib=-1;if(r.b!=null)keys.forEach((k,i)=>{if(cmp(k,r.b)<=0)ib=i});/* 지워졌으면 그 앞 마지막 목록 */
+  if(ia<0&&ib<0)ia=ib=0;else if(ia<0)ia=ib;else if(ib<0)ib=ia;
+  if(ia>ib)ib=ia;
+  return{a:keys[ia],b:keys[ib],ks:keys.slice(ia,ib+1)};
+}
+const rangeName=r=>r.a===r.b?r.a:`${r.a} ~ ${r.b}`;
+function getTR(keys){
+  let t=load(TR,null);
+  if(!t){/* 예전에 체크해 둔 시험 목록을 이어받기 */
+    const s=load(SEL,[]),ds=keys.filter(k=>s.includes(k)),my=s.includes(K_MY),wr=s.includes(K_WR);
+    t={a:ds[0]||keys[0],b:ds[ds.length-1]||keys[0],day:ds.length>0||!(my||wr),my,wr};store(TR,t);
+  }
+  return t;
+}
+function fillWheel(s,keys,v,cnt){
+  s.innerHTML='';
+  keys.forEach(k=>{const o=el('option',null,`${k} (${cnt[k]}개)`);o.value=k;s.appendChild(o)});
+  s.value=v;
+}
+/* 시작을 끝보다 뒤로 돌리면 끝이 따라오고, 끝을 시작보다 앞으로 돌리면 시작이 따라와요 */
+function wheel(aId,bId,K,after){
+  const go=moved=>{
+    const keys=dayKeys(),r=load(K,{})||{};let a=$(aId).value,b=$(bId).value;
+    if(keys.indexOf(a)>keys.indexOf(b)){if(moved==='a')b=a;else a=b}
+    $(aId).value=a;$(bId).value=b;r.a=a;r.b=b;store(K,r);after();
+  };
+  $(aId).onchange=()=>go('a');$(bId).onchange=()=>go('b');
+}
+let cnt={};
+
+function refreshAll(){
   const a=allLists(),keys=sortKeys(a),my=load(MY,[]).length,wr=load(WR,[]).length;
+  cnt={};keys.forEach(k=>cnt[k]=parse(a[k]).length);
   $('mgsum').textContent=`저장된 목록 ${keys.length}개`;
   if(!keys.length&&!my)$('mg').open=true;
+  const any=!!(keys.length||my||wr);
+  if(editMode&&!any)editMode=false;
+  $('edit').classList.toggle('hide',!any||editMode);
+  $('sview').classList.toggle('hide',editMode);
+  $('eview').classList.toggle('hide',!editMode);
+  if(editMode)drawEdit(keys,my,wr);
   /* 1. 공부할 목록 */
-  const sl=$('slists');sl.innerHTML='';
-  sl.className=editMode?'checks':'lists';
-  const addS=(k,n)=>{
-    if(editMode){const l=el('label');const c=el('input');c.type='checkbox';c.value=k;l.appendChild(c);l.appendChild(el('span',null,nameOf(k)));l.appendChild(el('em',null,`${n}개`));sl.appendChild(l);return}
-    const b=el('button',null,nameOf(k));b.appendChild(el('em',null,`${n}개`));b.onclick=()=>openStudy(k);sl.appendChild(b)};
-  if(my)addS(K_MY,my);
-  if(wr)addS(K_WR,wr);
-  keys.forEach(k=>addS(k,parse(a[k]).length));
-  const has=!!sl.children.length;
-  if(!has){sl.className='lists';sl.appendChild(el('p','empty','먼저 위 [단어 관리]에서 단어를 불러와 주세요.'));if(editMode)setEdit(false)}
-  $('edit').classList.toggle('hide',!has||editMode);
+  const sf=$('sfix');sf.innerHTML='';
+  const fx=(k,n)=>{const b=el('button',null,nameOf(k));b.appendChild(el('em',null,`${n}개`));b.onclick=()=>openStudy([k]);sf.appendChild(b)};
+  if(my)fx(K_MY,my);
+  if(wr)fx(K_WR,wr);
+  sf.classList.toggle('hide',!sf.children.length);
+  $('sday').classList.toggle('hide',!keys.length);
+  $('sempty').classList.toggle('hide',any);
+  if(keys.length){
+    const r=fix(load(SR,null),keys);store(SR,{a:r.a,b:r.b});
+    fillWheel($('sa'),keys,r.a,cnt);fillWheel($('sb'),keys,r.b,cnt);
+    sInfo();
+  }
   /* 2. 시험 볼 목록 */
-  const tl=$('tlists'),chosen=new Set(load(SEL,[]));tl.innerHTML='';
-  const addT=(k,n)=>{const l=el('label');const c=el('input');c.type='checkbox';c.value=k;c.checked=chosen.has(k);c.onchange=saveSel;l.appendChild(c);l.appendChild(el('span',null,nameOf(k)));l.appendChild(el('em',null,`${n}개`));tl.appendChild(l)};
-  if(my)addT(K_MY,my);
-  if(wr)addT(K_WR,wr);
-  if((my||wr)&&keys.length)tl.appendChild(el('div','sep'));
-  keys.forEach(k=>addT(k,parse(a[k]).length));
-  if(!tl.children.length)tl.appendChild(el('p','empty','시험 볼 목록이 아직 없어요.'));
+  const t=getTR(keys);
+  const tg=(id,on,n,dis)=>{$(id).setAttribute('aria-pressed',!!on&&!dis);$(id).disabled=dis;$(id+'n').textContent=n};
+  tg('tday',t.day,`${keys.length}개 목록`,!keys.length);
+  tg('tmy',t.my,`${my}개`,!my);
+  tg('twr',t.wr,`${wr}개`,!wr);
+  $('tdaybox').classList.toggle('hide',!keys.length);
+  if(keys.length){
+    const r=fix(t,keys);
+    fillWheel($('ta'),keys,r.a,cnt);fillWheel($('tb'),keys,r.b,cnt);
+    $('trng').classList.toggle('off',!t.day);
+  }
   saveSel();
-  refreshMgmt(sel);
+}
+function sInfo(){
+  const r=fix(load(SR,null),dayKeys());let n=0;r.ks.forEach(k=>n+=cnt[k]||0);
+  $('sinfo').textContent=r.ks.length>1?`${rangeName(r)} · ${r.ks.length}개 목록 · 단어 ${n}개 (Day별로 넘기며 봐요)`:`${r.a} · 단어 ${n}개`;
+}
+wheel('sa','sb',SR,sInfo);
+$('sgo').onclick=()=>openStudy(fix(load(SR,null),dayKeys()).ks);
+wheel('ta','tb',TR,()=>{const t=load(TR,{});if(!t.day){t.day=true;store(TR,t)}refreshAll()});
+['tday','tmy','twr'].forEach(id=>$(id).onclick=()=>{
+  const t=getTR(dayKeys()),f={tday:'day',tmy:'my',twr:'wr'}[id];t[f]=!t[f];store(TR,t);refreshAll();
+});
+$('tfull').onclick=()=>{const keys=dayKeys();if(!keys.length)return;const t=getTR(keys);t.a=keys[0];t.b=keys[keys.length-1];t.day=true;store(TR,t);refreshAll()};
+
+/* 시험 볼 목록 = 켠 버튼 + 휠 범위 */
+function testKeys(){
+  const keys=dayKeys(),t=getTR(keys),ks=[];
+  if(t.my&&load(MY,[]).length)ks.push(K_MY);
+  if(t.wr&&load(WR,[]).length)ks.push(K_WR);
+  if(t.day&&keys.length)ks.push(...fix(t,keys).ks);
+  return ks;
 }
 function saveSel(){
-  const ks=[...document.querySelectorAll('#tlists input:checked')].map(c=>c.value);
-  store(SEL,ks);
+  const ks=testKeys();store(SEL,ks);
   const seen=new Set();ks.forEach(k=>wordsOf(k).forEach(x=>seen.add(norm(x.w))));
-  $('tmsg').textContent=ks.length?`${ks.length}개 목록 · 단어 ${seen.size}개 선택`:'시험 볼 목록을 골라 주세요.';
+  const keys=dayKeys(),t=getTR(keys),names=[];
+  if(ks.includes(K_MY))names.push('★ 내 단어장');
+  if(ks.includes(K_WR))names.push('📕 오답 노트');
+  if(t.day&&keys.length){const r=fix(t,keys);names.unshift(r.ks.length>1?`${rangeName(r)} (${r.ks.length}개 목록)`:r.a)}
+  $('tmsg').textContent=ks.length?`${names.join(' + ')} · 단어 ${seen.size}개`:'위 버튼을 눌러 시험 볼 목록을 골라 주세요.';
 }
 /* ---------- 목록 비우기 ---------- */
 let editMode=false;
-function setEdit(on){editMode=on;$('ebar').classList.toggle('hide',!on);$('emsg').textContent=on?'지울 목록을 체크해 주세요. 오답 노트·내 단어장은 안의 단어가 모두 비워져요.':'';refreshAll()}
+function drawEdit(keys,my,wr){
+  const l=$('elist'),was=new Set([...l.querySelectorAll('input:checked')].map(c=>c.value));l.innerHTML='';
+  const add=(k,n)=>{const lb=el('label');const c=el('input');c.type='checkbox';c.value=k;c.checked=was.has(k);c.onchange=eallLabel;lb.appendChild(c);lb.appendChild(el('span',null,nameOf(k)));lb.appendChild(el('em',null,`${n}개`));l.appendChild(lb)};
+  if(my)add(K_MY,my);
+  if(wr)add(K_WR,wr);
+  if((my||wr)&&keys.length)l.appendChild(el('div','sep'));
+  keys.forEach(k=>add(k,cnt[k]));
+  eallLabel();
+}
+function eallLabel(){const cs=[...document.querySelectorAll('#elist input')];$('eall').textContent=cs.length&&cs.every(c=>c.checked)?'전체 해제':'전체 선택'}
+$('eall').onclick=()=>{const cs=[...document.querySelectorAll('#elist input')],on=!cs.every(c=>c.checked);cs.forEach(c=>c.checked=on);eallLabel()};
+function setEdit(on){editMode=on;if(on)$('elist').innerHTML='';refreshAll();$('emsg').textContent=on?'지울 목록을 체크해 주세요. 오답 노트·내 단어장은 안의 단어가 모두 비워져요.':''}
 $('edit').onclick=()=>setEdit(true);
 $('ecancel').onclick=()=>setEdit(false);
 $('edel').onclick=()=>{
-  const ks=[...document.querySelectorAll('#slists input:checked')].map(c=>c.value);
+  const ks=[...document.querySelectorAll('#elist input:checked')].map(c=>c.value);
   if(!ks.length){$('emsg').textContent='지울 목록을 먼저 체크해 주세요.';return}
   arm($('edel'),`${ks.length}개 지울까요? 한 번 더`,()=>{
     const a=allLists();
@@ -302,8 +417,6 @@ $('edel').onclick=()=>{
         setEdit(false);$('emsg').textContent=`${ks.map(nameOf).join(', ')}을(를) 지웠어요.`;
   });
 };
-$('all').onclick=()=>{document.querySelectorAll('#tlists input').forEach(c=>c.checked=true);saveSel()};
-$('none').onclick=()=>{document.querySelectorAll('#tlists input').forEach(c=>c.checked=false);saveSel()};
 
 /* ---------- 공부 화면 ---------- */
 let hideM=false,hideW=false;
@@ -321,7 +434,18 @@ function starBtn(x){
   const b=el('button');const set=on=>{b.textContent=on?'★':'☆';b.classList.toggle('on',on);b.setAttribute('aria-label',on?'내 단어장에서 빼기':'내 단어장에 담기')};
   set(myHas(x.w));b.onclick=()=>set(toggleMy(x));return b;
 }
-function openStudy(k){
+let studyKeys=[],studyPos=0;
+function openStudy(ks){studyKeys=ks;studyPos=0;drawStudy();show('study')}
+function moveStudy(d){const p=studyPos+d;if(p<0||p>=studyKeys.length)return;studyPos=p;drawStudy();window.scrollTo(0,0)}
+['dprev','dprev2'].forEach(id=>$(id).onclick=()=>moveStudy(-1));
+['dnext','dnext2'].forEach(id=>$(id).onclick=()=>moveStudy(1));
+function drawStudy(){
+  const k=studyKeys[studyPos],many=studyKeys.length>1,last=studyPos===studyKeys.length-1;
+  $('dnav').classList.toggle('hide',!many);$('dnav2').classList.toggle('hide',!many);
+  $('dlab').textContent=`${k} (${studyPos+1}/${studyKeys.length})`;
+  $('dprev').disabled=$('dprev2').disabled=studyPos===0;
+  $('dnext').disabled=$('dnext2').disabled=last;
+  $('stest').textContent=many?'이 범위 시험 보기':'이 목록 시험 보기';
   studyKey=k;const ws=wordsOf(k);
   $('stitle').textContent=`${nameOf(k)} · 단어 ${ws.length}개`;
   setTog();
@@ -338,12 +462,14 @@ function openStudy(k){
     l.append(w,m,sp,starBtn(x));ul.appendChild(l);
   });
   if(!ws.length)ul.appendChild(el('li','empty','단어가 없어요.'));
-  show('study');
 }
 $('back').onclick=()=>{refreshAll();show('setup')};
 $('stest').onclick=()=>{
-  store(SEL,[studyKey]);refreshAll();show('setup');
-  $('smsg').textContent=`${nameOf(studyKey)}을(를) 골랐어요. 설정을 확인하고 [시험 시작]을 눌러 주세요.`;
+  const t=getTR(dayKeys()),k=studyKeys[0];let name;
+  if(k===K_MY||k===K_WR){t.day=false;t.my=k===K_MY;t.wr=k===K_WR;name=nameOf(k)}
+  else{t.day=true;t.my=false;t.wr=false;t.a=k;t.b=studyKeys[studyKeys.length-1];name=rangeName(t)}
+  store(TR,t);refreshAll();show('setup');
+  $('smsg').textContent=`${name}을(를) 골랐어요. 설정을 확인하고 [시험 시작]을 눌러 주세요.`;
   $('setcard').scrollIntoView({block:'start'});
 };
 
