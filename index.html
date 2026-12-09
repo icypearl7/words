@@ -107,6 +107,42 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
 .big{font-size:3rem;text-align:center}
 .score{font-size:2rem;font-weight:800;text-align:center}
 .note{text-align:center;color:var(--mut);margin:6px 0 0}
+/* 단어 게임 */
+.gg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gg button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--acc2);color:var(--ink);padding:12px;font-weight:800;line-height:1.3;gap:2px}
+.gg button b{font-size:1.6rem;line-height:1.2}
+.gg button small{font-weight:500;color:var(--mut);font-size:.8rem}
+.gg button em{font-style:normal;font-size:.78rem;color:var(--acc);font-weight:700}
+.ghd{display:flex;justify-content:space-between;color:var(--mut);font-weight:700;margin-bottom:8px}
+#gtitle{font-weight:800}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mc{min-height:84px;padding:6px;font-size:.95rem;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;font-weight:700;transition:transform .15s}
+.mc.en{font-weight:800}
+.mc.up{background:var(--card);color:var(--ink);border:2px solid var(--btn)}
+.mc.done{background:var(--okb);color:var(--ok);border:2px solid var(--ok);transform:scale(.96)}
+.mc.bad{background:var(--badb);color:var(--bad);border:2px solid var(--bad)}
+.lives{text-align:center;font-size:1.2rem;letter-spacing:.1em;min-height:1.6em}
+.slots{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:10px 0 14px}
+.slot{display:inline-flex;align-items:flex-end;justify-content:center;width:var(--sw,30px);height:calc(var(--sw,30px) * 1.35);border-bottom:3px solid var(--ink);font-size:calc(var(--sw,30px) * .8);font-weight:800;font-family:ui-monospace,monospace;line-height:1}
+.slot.sp{border:0;width:12px}
+.slot.miss{color:var(--bad)}
+.slot.tap{cursor:pointer;color:var(--acc)}
+.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.kb button:disabled{opacity:.8}
+.kb button{min-height:46px;padding:0;font-size:1.15rem;font-family:ui-monospace,monospace}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:12px}
+.tile{min-width:46px;min-height:50px;padding:0 10px;font-size:1.35rem;font-family:ui-monospace,monospace}
+.tile.used{visibility:hidden}
+.fall{position:relative;height:300px;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.drop{position:absolute;left:50%;top:0;transform:translate(-50%,0);background:var(--btn);color:var(--btntx);padding:8px 14px;border-radius:12px;font-weight:800;max-width:90%;text-align:center;word-break:keep-all;overflow-wrap:anywhere;will-change:transform}
+.drop.ok{background:var(--ok);color:#fff}
+.drop.bad{background:var(--badb);color:var(--bad)}
+.ground{position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--cov)}
+.fstart{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;color:var(--mut)}
+.ch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ch button{min-height:56px;font-size:1.05rem;background:var(--acc2);color:var(--ink);word-break:break-word}
+#game .hit{background:var(--okb);color:var(--ok)}
+#game .no{background:var(--badb);color:var(--bad)}
 .hide{display:none!important}
 </style>
 </head>
@@ -179,6 +215,18 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
     <p class="msg" id="smsg"></p>
   </div>
 
+  <div class="card" id="gcard">
+    <p class="step">🎮 단어 게임</p>
+    <p class="msg" id="ginfo" style="margin:0 0 10px"></p>
+    <div class="gg" id="gg">
+      <button data-g="match"><b>🃏</b>카드 짝 맞추기<small>영어와 뜻의 짝 찾기</small><em id="gbmatch"></em></button>
+      <button data-g="hang"><b>🔤</b>철자 맞추기<small>뜻 보고 한 글자씩</small><em>10문제</em></button>
+      <button data-g="scr"><b>🧩</b>글자 섞기<small>섞인 글자로 단어 완성</small><em>10문제</em></button>
+      <button data-g="fall"><b>🌧️</b>떨어지는 단어<small>바닥 닿기 전에 고르기</small><em id="gbfall"></em></button>
+    </div>
+    <p class="msg" id="gmsg"></p>
+  </div>
+
   <div class="card">
     <p class="step">내 단어장에 직접 추가</p>
     <div class="row">
@@ -240,6 +288,15 @@ details.in summary{cursor:pointer;color:var(--mut);font-size:.92rem;padding:4px 
     </div>
   </div>
 </section>
+
+<section id="game" class="hide">
+  <div class="top">
+    <button class="sec" id="gquit">← 그만하기</button>
+    <span id="gtitle"></span>
+    <button class="sec go" id="gsnd" aria-label="효과음 켜고 끄기">🔊</button>
+  </div>
+  <div class="card" id="gbody"></div>
+</section>
 </main>
 <script>
 {
@@ -254,7 +311,7 @@ function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 const allLists=()=>load(LS,{});
 function normTitle(t){t=(t||'').trim();const m=t.match(/^(?:day\s*)?0*(\d{1,3})$/i);return m?'Day'+String(+m[1]).padStart(2,'0'):t}
 function norm(s){return String(s).trim().toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ')}
-function show(id){['setup','study','quiz','result'].forEach(x=>$(x).classList.toggle('hide',x!==id));window.scrollTo(0,0)}
+function show(id){['setup','study','quiz','result','game'].forEach(x=>$(x).classList.toggle('hide',x!==id));window.scrollTo(0,0)}
 function arm(btn,label,fn){
   if(btn.dataset.armed){clearTimeout(+btn.dataset.armed);delete btn.dataset.armed;btn.textContent=btn.dataset.orig;fn();return}
   btn.dataset.orig=btn.textContent;btn.textContent=label;
@@ -390,6 +447,7 @@ function saveSel(){
   if(ks.includes(K_WR))names.push('📕 오답 노트');
   if(t.day&&keys.length){const r=fix(t,keys);names.unshift(r.ks.length>1?`${rangeName(r)} (${r.ks.length}개 목록)`:r.a)}
   $('tmsg').textContent=ks.length?`${names.join(' + ')} · 단어 ${seen.size}개`:'위 버튼을 눌러 시험 볼 목록을 골라 주세요.';
+  gInfo();
 }
 /* ---------- 목록 비우기 ---------- */
 let editMode=false;
@@ -617,6 +675,262 @@ function finish(){
 }
 $('again').onclick=()=>{queue=wrong.slice();wrong=[];idx=0;firstRound=false;show('quiz');next()};
 $('home').onclick=()=>{refreshAll();show('setup')};
+
+/* ---------- 단어 게임 (인터넷 없이 동작) ---------- */
+const GB='kid-game-best',GS='kid-snd';
+let gStop=null,gMiss=[],actx=null,sndOn=load(GS,true);
+function gameWords(){
+  const seen=new Set(),ws=[];
+  testKeys().forEach(k=>wordsOf(k).forEach(x=>{const n=norm(x.w);if(!x.m||seen.has(n))return;seen.add(n);ws.push({w:String(x.w).trim(),m:x.m,src:x.src})}));
+  return ws;
+}
+function gInfo(){
+  const n=gameWords().length,bs=load(GB,{});
+  $('ginfo').textContent=n?`2번 '시험 볼 목록'의 단어 ${n}개로 해요. 게임에서 틀린 단어는 오답 노트에 담겨요.`:'2번에서 목록을 고르면 그 단어로 게임을 해요.';
+  $('gbmatch').textContent=bs.match?`최고 ${bs.match}초`:'6쌍';
+  $('gbfall').textContent=bs.fall?`최고 ${bs.fall}점`:'목숨 3개';
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function setSnd(){$('gsnd').textContent=sndOn?'🔊':'🔇';store(GS,sndOn)}
+$('gsnd').onclick=()=>{sndOn=!sndOn;setSnd()};setSnd();
+function beep(type){
+  if(!sndOn)return;
+  try{
+    actx=actx||new(window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended')actx.resume();
+    const seq={ok:[[660,.08],[880,.12]],no:[[200,.2]],win:[[523,.1],[659,.1],[784,.1],[1047,.22]],tap:[[520,.04]]}[type];
+    let t=actx.currentTime;
+    seq.forEach(([f,d])=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.type=type==='no'?'triangle':'sine';o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.18,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d+.03);t+=d;
+    });
+  }catch(e){}
+}
+function miss(x){if(!gMiss.some(y=>norm(y.w)===norm(x.w)))gMiss.push(x);record(x,false)}
+function endGame(){if(gStop){try{gStop()}catch(e){}gStop=null}}
+function gb(){const b=$('gbody');b.innerHTML='';return b}
+function ghd(l,r){const d=el('div','ghd'),a=el('span',null,l),b=el('span',null,r);d.append(a,b);return[d,a,b]}
+function slotSize(n){return n>13?17:n>10?21:n>8?25:30}
+function gResult(emoji,title,sub,again){
+  endGame();const b=gb();
+  b.append(el('div','big',emoji),el('div','score',title));
+  if(sub)b.appendChild(el('p','note',sub));
+  if(gMiss.length){
+    b.appendChild(el('p','msg','틀린 단어 · 오답 노트에 담았어요 (☆를 누르면 내 단어장에도 담겨요)'));
+    const ul=el('ul','st');
+    gMiss.forEach((x,i)=>{const l=el('li');l.append(el('span','n',i+1),el('span','w',x.w),el('span','m',x.m||''));const sp=el('button',null,'🔊');sp.setAttribute('aria-label',x.w+' 발음 듣기');sp.onclick=()=>speak(x.w);l.append(sp,starBtn(x));ul.appendChild(l)});
+    b.appendChild(ul);
+  }
+  const r=el('div','row');r.style.marginTop='14px';
+  const a=el('button','grow','한 판 더');a.onclick=again;
+  const h=el('button','sec','게임 목록');h.onclick=goGames;
+  r.append(a,h);b.appendChild(r);beep('win');
+}
+const GAMES={
+  match:{name:'🃏 카드 짝 맞추기',min:3,run:runMatch},
+  hang:{name:'🔤 철자 맞추기',min:1,run:runHang},
+  scr:{name:'🧩 글자 섞기',min:1,run:runScr},
+  fall:{name:'🌧️ 떨어지는 단어',min:4,run:runFall}
+};
+function startGame(g){
+  endGame();
+  const ws=gameWords(),G=GAMES[g];
+  if(ws.length<G.min){$('gmsg').textContent=ws.length?`이 게임은 뜻이 있는 단어가 ${G.min}개 이상 필요해요.`:'2번에서 게임할 목록을 먼저 골라 주세요.';return}
+  $('gmsg').textContent='';$('gtitle').textContent=G.name;gMiss=[];
+  show('game');G.run(ws);
+}
+function goGames(){endGame();refreshAll();show('setup');$('gcard').scrollIntoView({block:'start'})}
+document.querySelectorAll('#gg button').forEach(b=>b.onclick=()=>startGame(b.dataset.g));
+$('gquit').onclick=goGames;
+
+/* 1) 카드 짝 맞추기 */
+function runMatch(ws){
+  const pick=shuffle(ws).slice(0,6);
+  const cards=shuffle(pick.flatMap((x,i)=>[{i,t:x.w,en:1},{i,t:x.m,en:0}]));
+  const b=gb(),[hd,L,R]=ghd(`짝 0 / ${pick.length}`,'0초');
+  b.append(hd,el('p','msg','카드 두 장을 뒤집어 영어와 뜻의 짝을 찾아요.'));
+  const grid=el('div','mgrid');b.appendChild(grid);
+  let open=[],done=0,tries=0,lock=false;const t0=Date.now();
+  const timer=setInterval(()=>R.textContent=Math.floor((Date.now()-t0)/1000)+'초',500);
+  gStop=()=>clearInterval(timer);
+  cards.forEach(c=>{
+    const btn=el('button','mc'+(c.en?' en':''),'?');btn.setAttribute('aria-label','뒤집힌 카드');
+    btn.onclick=()=>{
+      if(lock||btn.classList.contains('up')||btn.classList.contains('done'))return;
+      btn.classList.add('up');btn.textContent=c.t;btn.removeAttribute('aria-label');beep('tap');
+      if(c.en)speak(c.t);
+      open.push([btn,c]);if(open.length<2)return;
+      tries++;const[[b1,c1],[b2,c2]]=open;open=[];
+      if(c1.i===c2.i){
+        [b1,b2].forEach(x=>{x.classList.remove('up');x.classList.add('done')});done++;beep('ok');
+        L.textContent=`짝 ${done} / ${pick.length}`;
+        if(done===pick.length){
+          clearInterval(timer);
+          const sec=Math.max(1,Math.round((Date.now()-t0)/1000)),bs=load(GB,{});
+          let note=`${tries}번 만에 ${pick.length}쌍 완성`;
+          if(pick.length===6){if(!bs.match||sec<bs.match){bs.match=sec;store(GB,bs);note+=' · 새 최고 기록! 🎉'}else note+=` · 최고 기록 ${bs.match}초`}
+          setTimeout(()=>gResult('🏆',`${sec}초 만에 완성!`,note,()=>startGame('match')),600);
+        }
+      }else{
+        lock=true;beep('no');[b1,b2].forEach(x=>x.classList.add('bad'));
+        setTimeout(()=>{[b1,b2].forEach(x=>{x.classList.remove('up','bad');x.textContent='?';x.setAttribute('aria-label','뒤집힌 카드')});lock=false},900);
+      }
+    };
+    grid.appendChild(btn);
+  });
+}
+
+/* 2) 철자 맞추기 (행맨식) */
+function runHang(ws){
+  const list=shuffle(ws).slice(0,10);let qi=0,solved=0;
+  function q(){
+    if(qi>=list.length)return gResult(solved===list.length?'🏆':solved>=list.length*.7?'👏':'💪',`${list.length}개 중 ${solved}개 성공`,'',()=>startGame('hang'));
+    const x=list[qi],chars=[...x.w],LIVES=6;
+    const need=new Set(chars.map(c=>c.toLowerCase()).filter(c=>/[a-z]/.test(c)));
+    const got=new Set();let lives=LIVES,over=false;
+    const b=gb(),[hd]=ghd(`${qi+1} / ${list.length}`,`성공 ${solved}`);
+    const lv=el('div','lives'),slots=el('div','slots'),fb=el('div'),kb=el('div','kb'),nx=el('button','wide hide','다음');
+    slots.style.setProperty('--sw',slotSize(chars.length)+'px');
+    b.append(hd,el('div','mean',x.m),lv,slots,kb,fb,nx);nx.style.marginTop='12px';
+    function draw(){
+      lv.textContent='💚'.repeat(lives)+'🤍'.repeat(LIVES-lives);
+      slots.innerHTML='';
+      chars.forEach(c=>{
+        const lc=c.toLowerCase(),s=el('span','slot'+(c===' '?' sp':''));
+        if(c!==' '){if(!/[a-z]/.test(lc)||got.has(lc))s.textContent=c;else if(over){s.textContent=c;s.classList.add('miss')}}
+        slots.appendChild(s);
+      });
+    }
+    function end(win){
+      over=true;draw();kb.querySelectorAll('button').forEach(k=>k.disabled=true);
+      const d=el('div','fb '+(win?'ok':'no'));
+      if(win){solved++;d.textContent='정답! 🎉';beep('win')}else{d.textContent='아쉬워요. 정답은';d.appendChild(el('b',null,x.w));beep('no');miss(x)}
+      fb.appendChild(d);speak(x.w);
+      nx.textContent=qi+1>=list.length?'결과 보기':'다음';nx.classList.remove('hide');nx.focus();
+    }
+    'abcdefghijklmnopqrstuvwxyz'.split('').forEach(ch=>{
+      const k=el('button','sec',ch);
+      k.onclick=()=>{
+        if(over||k.disabled)return;k.disabled=true;got.add(ch);
+        if(need.has(ch)){k.classList.add('hit');beep('tap')}else{k.classList.add('no');lives--;beep('no')}
+        draw();
+        if([...need].every(c=>got.has(c)))end(true);else if(lives<=0)end(false);
+      };
+      kb.appendChild(k);
+    });
+    nx.onclick=()=>{qi++;q()};
+    draw();
+  }
+  q();
+}
+
+/* 3) 글자 섞기 */
+function runScr(ws){
+  const list=shuffle(ws).slice(0,10);let qi=0,solved=0;
+  function q(){
+    if(qi>=list.length)return gResult(solved===list.length?'🏆':solved>=list.length*.7?'👏':'💪',`${list.length}개 중 ${solved}개 성공`,'',()=>startGame('scr'));
+    const x=list[qi],chars=[...x.w],tiles=chars.map((c,i)=>({c,i})).filter(t=>t.c!==' ');
+    const target=tiles.map(t=>t.c.toLowerCase()).join('');
+    let order=shuffle(tiles);
+    for(let n=0;n<10&&tiles.length>1&&order.map(t=>t.c.toLowerCase()).join('')===target;n++)order=shuffle(tiles);
+    let placed=[],tries=0,over=false;
+    const b=gb(),[hd]=ghd(`${qi+1} / ${list.length}`,`성공 ${solved}`);
+    const slots=el('div','slots'),tl=el('div','tiles'),fb=el('div'),row=el('div','row'),nx=el('button','wide hide','다음');
+    slots.style.setProperty('--sw',slotSize(chars.length)+'px');
+    const del=el('button','sec grow','⌫ 하나 빼기'),give=el('button','sec grow','모르겠어요');
+    row.append(del,give);nx.style.marginTop='12px';
+    b.append(hd,el('div','mean',x.m),el('p','msg','아래 글자를 순서대로 눌러 단어를 만들어요. 위 칸을 누르면 그 글자가 빠져요.'),slots,tl,row,fb,nx);
+    function draw(){
+      slots.innerHTML='';let p=0;
+      chars.forEach(c=>{
+        if(c===' '){slots.appendChild(el('span','slot sp'));return}
+        const t=placed[p],pos=p++,s=el('span','slot');
+        if(over&&!t){s.textContent=c;s.classList.add('miss')}
+        else if(t){s.textContent=t.c;if(!over){s.classList.add('tap');s.onclick=()=>{placed.splice(pos,1);fb.innerHTML='';beep('tap');draw()}}}
+        slots.appendChild(s);
+      });
+      tl.innerHTML='';
+      order.forEach(t=>{
+        const k=el('button','tile'+(placed.includes(t)?' used':''),t.c);
+        k.onclick=()=>{if(over||placed.includes(t))return;placed.push(t);beep('tap');draw();if(placed.length===tiles.length)check()};
+        tl.appendChild(k);
+      });
+    }
+    function finish(win){
+      over=true;row.classList.add('hide');fb.innerHTML='';
+      const d=el('div','fb '+(win?'ok':'no'));
+      if(win){solved++;d.textContent=tries?'정답! 👍':'정답! 🎉';beep('win')}
+      else{placed=[];d.textContent='정답은';d.appendChild(el('b',null,x.w));beep('no');miss(x)}
+      draw();fb.appendChild(d);speak(x.w);
+      nx.textContent=qi+1>=list.length?'결과 보기':'다음';nx.classList.remove('hide');nx.focus();
+    }
+    function check(){
+      if(placed.map(t=>t.c.toLowerCase()).join('')===target)return finish(true);
+      tries++;
+      if(tries>=3)return finish(false);
+      beep('no');fb.innerHTML='';fb.appendChild(el('div','fb no',`아니에요, 다시 해 봐요 (기회 ${3-tries}번 남음)`));
+    }
+    del.onclick=()=>{if(over||!placed.length)return;placed.pop();fb.innerHTML='';draw()};
+    give.onclick=()=>{if(!over)finish(false)};
+    nx.onclick=()=>{qi++;q()};
+    draw();
+  }
+  q();
+}
+
+/* 4) 떨어지는 단어 */
+function runFall(ws){
+  let order=shuffle(ws),oi=0,score=0,lives=3,cur=null,y=0,speed=26,busy=true,raf=0,last=0;
+  const b=gb(),[hd,L,R]=ghd('점수 0','');
+  const field=el('div','fall'),drop=el('div','drop hide'),ground=el('div','ground'),start=el('div','fstart'),ch=el('div','ch');
+  const go=el('button',null,'시작!');
+  start.append(el('div',null,'떨어지는 뜻에 맞는 영어 단어를 바닥에 닿기 전에 골라요. 맞힐수록 빨라져요!'),go);
+  field.append(drop,ground,start);b.append(hd,field,ch);
+  const hearts=()=>{R.textContent='💚'.repeat(lives)+'🤍'.repeat(3-lives)};hearts();
+  gStop=()=>cancelAnimationFrame(raf);
+  function nextW(){
+    if(oi>=order.length){order=shuffle(ws);oi=0}
+    cur=order[oi++];y=0;last=0;speed=Math.min(26+score*3,90);
+    drop.className='drop';drop.textContent=cur.m;drop.style.transform='translate(-50%,0)';
+    const others=shuffle(ws.filter(x=>norm(x.w)!==norm(cur.w))).slice(0,3);
+    ch.innerHTML='';
+    shuffle([cur,...others]).forEach(x=>{
+      const k=el('button',null,x.w);k.dataset.w=norm(x.w);
+      k.onclick=()=>{
+        if(busy)return;
+        if(norm(x.w)===norm(cur.w)){busy=true;score++;L.textContent=`점수 ${score}`;k.classList.add('hit');drop.classList.add('ok');beep('ok');speak(cur.w);setTimeout(nextW,500)}
+        else{k.classList.add('no');fail()}
+      };
+      ch.appendChild(k);
+    });
+    busy=false;
+  }
+  function fail(){
+    busy=true;lives--;hearts();beep('no');miss(cur);
+    drop.classList.add('bad');drop.textContent=`${cur.m} → ${cur.w}`;
+    ch.querySelectorAll('button').forEach(k=>{if(k.dataset.w===norm(cur.w))k.classList.add('hit')});
+    setTimeout(()=>{if(lives<=0)over();else nextW()},1500);
+  }
+  function over(){
+    const bs=load(GB,{});let note='';
+    if(score>0&&(!bs.fall||score>bs.fall)){bs.fall=score;store(GB,bs);note='새 최고 기록! 🎉'}else if(bs.fall)note=`최고 기록 ${bs.fall}점`;
+    gResult(score>=20?'🏆':score>=10?'👏':'🎮',`점수 ${score}점`,note,()=>startGame('fall'));
+  }
+  function loop(ts){
+    if(!busy){
+      if(!last)last=ts;
+      const dt=Math.min((ts-last)/1000,.05);last=ts;
+      y+=speed*dt;
+      const max=field.clientHeight-drop.offsetHeight-8;
+      if(y>=max){y=max;fail()}
+      drop.style.transform=`translate(-50%,${y}px)`;
+    }else last=0;
+    raf=requestAnimationFrame(loop);
+  }
+  go.onclick=()=>{start.remove();drop.classList.remove('hide');beep('tap');nextW();raf=requestAnimationFrame(loop)};
+}
 
 /* 예전 버전에서 고른 Day를 이어받기 */
 (function(){if(localStorage.getItem(SEL)==null){const o=load('kid-sel','');if(o&&allLists()[o])store(SEL,[o])}})();
